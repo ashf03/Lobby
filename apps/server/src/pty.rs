@@ -38,10 +38,6 @@ impl SessionPtys {
         self.tabs.len()
     }
 
-    pub fn contains(&self, id: &str) -> bool {
-        self.tabs.contains_key(id)
-    }
-
     pub fn open(
         &mut self,
         state: Arc<AppState>,

@@ -3,7 +3,6 @@
   "displayName": "Lobby",
   "description": "Real-time collaborative coding with Lobby",
   "version": "0.0.0",
-  "private": true,
   "license": "Apache-2.0",
   "publisher": "lobby",
   "engines": {
@@ -14,7 +13,8 @@
     "onCommand:lobby.startSession",
     "onCommand:lobby.joinSession",
     "onCommand:lobby.leaveSession",
-    "onCommand:lobby.copyJoinCode"
+    "onCommand:lobby.copyJoinCode",
+    "onCommand:lobby.openSharedTerminal"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -34,6 +34,10 @@
       {
         "command": "lobby.copyJoinCode",
         "title": "Lobby: Copy Join Code"
+      },
+      {
+        "command": "lobby.openSharedTerminal",
+        "title": "Lobby: Open Shared Terminal"
       }
     ],
     "configuration": {
@@ -53,10 +57,11 @@
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "build:deps": "bun run --filter @lobby/protocol build && bun run --filter @lobby/shared build && bun run --filter @lobby/client build",
+    "build": "bun run build:deps && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "clean": "rm -rf dist",
-    "watch": "bun run build -- --watch"
+    "watch": "bun run build:deps && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap --watch"
   },
   "dependencies": {
     "@lobby/client": "workspace:*",

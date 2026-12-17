@@ -2,14 +2,22 @@ import { LobbyClient, type SessionInfo } from "@lobby/client";
 import * as vscode from "vscode";
 import WebSocket from "ws";
 
+import { DocSyncController } from "./doc-sync.js";
+import { PresenceUiController } from "./presence-ui.js";
+import { SharedTerminalController } from "./shared-terminal.js";
+
 // VS Code's Node may not expose global WebSocket; LobbyClient expects it.
 (
   globalThis as unknown as { WebSocket: typeof WebSocket }
 ).WebSocket = WebSocket as unknown as typeof globalThis.WebSocket;
 
-export class SessionController {
+export class SessionController implements vscode.Disposable {
   private client: LobbyClient | null = null;
   private info: SessionInfo | null = null;
+  private docSync: DocSyncController | null = null;
+  private presenceUi: PresenceUiController | null = null;
+  private sharedTerminal: SharedTerminalController | null = null;
+  private peerCount = 1;
   private readonly status: vscode.StatusBarItem;
 
   constructor() {
@@ -18,7 +26,7 @@ export class SessionController {
       100,
     );
     this.status.command = "lobby.copyJoinCode";
-    this.status.tooltip = "Lobby session";
+    this.status.tooltip = "Lobby session — click to copy join code";
     this.refreshStatus();
   }
 
@@ -73,6 +81,7 @@ export class SessionController {
           hostRootPath: folder.uri.fsPath,
         });
         this.info = info;
+        this.startCollab(client, info);
         this.refreshStatus();
         await vscode.env.clipboard.writeText(info.session.joinCode);
         void vscode.window.showInformationMessage(
@@ -103,6 +112,14 @@ export class SessionController {
     });
     if (!joinCode) return;
 
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      void vscode.window.showErrorMessage(
+        "Open a folder (ideally a copy of the host project) before joining.",
+      );
+      return;
+    }
+
     const displayName = this.resolveDisplayName();
     const url = this.serverUrl();
 
@@ -122,6 +139,7 @@ export class SessionController {
           joinCode: joinCode.trim().toUpperCase(),
         });
         this.info = info;
+        this.startCollab(client, info);
         this.refreshStatus();
         void vscode.window.showInformationMessage(
           `Joined Lobby session ${info.session.joinCode} as ${info.self.role}.`,
@@ -158,6 +176,36 @@ export class SessionController {
     void vscode.window.showInformationMessage(`Join code ${code} copied.`);
   }
 
+  async openSharedTerminal(): Promise<void> {
+    if (!this.sharedTerminal) {
+      void vscode.window.showInformationMessage(
+        "Join or start a Lobby session first.",
+      );
+      return;
+    }
+    await this.sharedTerminal.openSharedTerminal();
+  }
+
+  private startCollab(client: LobbyClient, info: SessionInfo): void {
+    this.stopCollab();
+    this.peerCount = 1;
+    this.docSync = new DocSyncController(client, info);
+    this.presenceUi = new PresenceUiController(client, info, (n) => {
+      this.peerCount = Math.max(1, n);
+      this.refreshStatus();
+    });
+    this.sharedTerminal = new SharedTerminalController(client, info);
+  }
+
+  private stopCollab(): void {
+    this.docSync?.dispose();
+    this.docSync = null;
+    this.presenceUi?.dispose();
+    this.presenceUi = null;
+    this.sharedTerminal?.dispose();
+    this.sharedTerminal = null;
+  }
+
   private bindClient(client: LobbyClient): void {
     this.disconnect();
     this.client = client;
@@ -184,6 +232,7 @@ export class SessionController {
   }
 
   private disconnect(): void {
+    this.stopCollab();
     if (this.client) {
       try {
         this.client.close();
@@ -193,12 +242,15 @@ export class SessionController {
     }
     this.client = null;
     this.info = null;
+    this.peerCount = 1;
     this.refreshStatus();
   }
 
   private refreshStatus(): void {
     if (this.info) {
-      this.status.text = `$(radio-tower) Lobby: ${this.info.session.joinCode}`;
+      const peers =
+        this.peerCount > 1 ? ` · ${this.peerCount}` : "";
+      this.status.text = `$(radio-tower) Lobby: ${this.info.session.joinCode}${peers}`;
       this.status.show();
     } else {
       this.status.text = "$(radio-tower) Lobby";

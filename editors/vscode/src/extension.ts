@@ -21,6 +21,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("lobby.copyJoinCode", () =>
       sessions!.copyJoinCode().catch(showErr),
     ),
+    vscode.commands.registerCommand("lobby.openSharedTerminal", () =>
+      sessions!.openSharedTerminal().catch(showErr),
+    ),
   );
 }
 

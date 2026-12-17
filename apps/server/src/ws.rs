@@ -1395,73 +1395,76 @@ fn detach_peer(state: &Arc<AppState>, session_id: &str, participant_id: &str, re
     let Some(room_arc) = state.store.get(session_id) else {
         return;
     };
-    let mut room = room_arc.lock();
     let now = Utc::now();
 
-    if remove {
-        if let Some(peer) = room.peers.remove(participant_id) {
+    let is_host = {
+        let mut room = room_arc.lock();
+
+        if remove {
+            if let Some(peer) = room.peers.remove(participant_id) {
+                let left = envelope(
+                    None,
+                    json!({
+                        "type": "session.peer_left",
+                        "participantId": participant_id,
+                        "reason": "leave",
+                    }),
+                );
+                let _ = peer;
+                let payload = serde_json::to_string(&left).unwrap();
+                room.broadcast(None, &payload);
+            }
+        } else if let Some(peer) = room.peers.get_mut(participant_id) {
+            peer.conn = None;
+            peer.reconnect_deadline =
+                now + ChronoDuration::seconds(state.config.reconnect_grace_secs as i64);
             let left = envelope(
                 None,
                 json!({
                     "type": "session.peer_left",
                     "participantId": participant_id,
-                    "reason": "leave",
+                    "reason": "disconnect",
                 }),
             );
-            let _ = peer;
             let payload = serde_json::to_string(&left).unwrap();
             room.broadcast(None, &payload);
         }
-    } else if let Some(peer) = room.peers.get_mut(participant_id) {
-        peer.conn = None;
-        peer.reconnect_deadline =
-            now + ChronoDuration::seconds(state.config.reconnect_grace_secs as i64);
-        let left = envelope(
-            None,
-            json!({
-                "type": "session.peer_left",
-                "participantId": participant_id,
-                "reason": "disconnect",
-            }),
-        );
-        let payload = serde_json::to_string(&left).unwrap();
-        room.broadcast(None, &payload);
-    }
 
-    room.last_activity = now;
+        room.last_activity = now;
+        room.host_id == participant_id
+    };
 
-    let is_host = room.host_id == participant_id;
     // Host drop: kill PTYs (reconnect does not restore shells).
     if is_host {
-        drop(room);
         crate::pty::close_all_and_notify(state, session_id, "host_disconnect");
-        let Some(room_arc) = state.store.get(session_id) else {
-            return;
-        };
-        room = room_arc.lock();
     }
 
     // If host fully left (removed), end session. If only disconnected, keep for reconnect.
     if remove && is_host {
-        let end = envelope(
-            None,
-            json!({
-                "type": "session.end",
-                "reason": "host_ended",
-            }),
-        );
-        let payload = serde_json::to_string(&end).unwrap();
-        room.broadcast(None, &payload);
-        drop(room);
+        if let Some(room_arc) = state.store.get(session_id) {
+            let room = room_arc.lock();
+            let end = envelope(
+                None,
+                json!({
+                    "type": "session.end",
+                    "reason": "host_ended",
+                }),
+            );
+            let payload = serde_json::to_string(&end).unwrap();
+            room.broadcast(None, &payload);
+        }
         state.store.remove(session_id);
         state.metrics.sessions_ended.fetch_add(1, Ordering::Relaxed);
         return;
     }
 
-    if room.participant_count_connected() == 0 && room.peers.is_empty() {
-        drop(room);
-        state.store.remove(session_id);
-        state.metrics.sessions_ended.fetch_add(1, Ordering::Relaxed);
+    if let Some(room_arc) = state.store.get(session_id) {
+        let room = room_arc.lock();
+        if room.participant_count_connected() == 0 && room.peers.is_empty() {
+            drop(room);
+            state.store.remove(session_id);
+            state.metrics.sessions_ended.fetch_add(1, Ordering::Relaxed);
+        }
     }
 }
 
