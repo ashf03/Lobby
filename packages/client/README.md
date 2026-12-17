@@ -1,5 +1,5 @@
 # @lobby/client
 
-Session client SDK: join/leave, presence, buffer binding, shared terminals.
+TypeScript session client SDK (Yjs): join/leave, presence, buffer binding, shared terminals.
 
-Editor adapters wrap this. Keep IDE-specific code out of this package.
+VS Code wraps this. Keep IDE-specific code out of this package. Non-TS editors speak the wire protocol instead.

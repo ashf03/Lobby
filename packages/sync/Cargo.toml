@@ -1,0 +1,11 @@
+[package]
+name = "lobby-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Lobby collaborative sync engine (yrs / server-side)"
+publish = false
+
+[dependencies]
+# yrs lands when Phase 2 starts

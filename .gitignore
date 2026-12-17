@@ -50,6 +50,7 @@ dist/
 build/
 out/
 target/
+*.tsbuildinfo
 *.egg-info/
 .eggs/
 *.egg

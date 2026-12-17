@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+  "apps/server",
+  "packages/sync",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/ashf03/Lobby"
+authors = ["Ash Manvi"]
+
+[workspace.dependencies]
+lobby-sync = { path = "packages/sync" }

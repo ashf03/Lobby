@@ -27,12 +27,11 @@ If you're unsure where to start, open an issue and say what you care about
 
 ## Development setup
 
-The repo is early. Exact bootstrap steps will live here once the monorepo /
-packages land. Until then:
-
 1. Fork and clone the repo
-2. Create a branch: `git checkout -b feat/short-description`
-3. Follow whatever build/test instructions appear in package READMEs as they land
+2. Install prerequisites (Bun ≥ 1.1, rustup) — see [docs/tooling.md](docs/tooling.md)
+3. `bun install` then `bun run build` / `bun run typecheck`
+4. `cargo check` / `cargo test` for the server + sync crates
+5. Create a branch: `git checkout -b feat/short-description`
 
 ## Pull requests
 

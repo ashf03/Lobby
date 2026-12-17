@@ -62,6 +62,8 @@ Details: [docs/monorepo.md](docs/monorepo.md).
 | [SECURITY.md](SECURITY.md) | How to report vulnerabilities |
 | [SUPPORT.md](SUPPORT.md) | Where to ask for help |
 | [docs/monorepo.md](docs/monorepo.md) | Monorepo layout |
+| [docs/languages.md](docs/languages.md) | Language choices |
+| [docs/tooling.md](docs/tooling.md) | Bun + Cargo bootstrap |
 
 ## License
 

@@ -1,0 +1,15 @@
+[package]
+name = "lobby-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Lobby session server / relay"
+publish = false
+
+[[bin]]
+name = "lobby-server"
+path = "src/main.rs"
+
+[dependencies]
+lobby-sync = { workspace = true }

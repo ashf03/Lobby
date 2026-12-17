@@ -32,12 +32,15 @@ lobby/
 - **Sync is isolated** — CRDT experiments live in `packages/sync` without dragging editor APIs along.
 - **Server is an app** — deployable binary/service, not a library that editors import.
 
-## Workspace tooling (next decision)
+## Languages
 
-Language choice still open. Likely shapes:
+**Rust** for `apps/server` and server-side sync (`yrs`). **TypeScript** for protocol, client SDK (Yjs), and VS Code. Neovim = Lua; JetBrains = Kotlin.
 
-- **TypeScript-heavy**: pnpm workspaces + `packages/*/package.json`
-- **Rust core + TS adapters**: Cargo workspace under `packages/sync` + `apps/server`, pnpm for editors/client
-- **Go server + TS client**: `apps/server` as Go module, pnpm for the rest
+Full comparison + rationale: [languages.md](./languages.md).
 
-Keep folder names stable either way.
+## Workspace tooling
+
+- **Bun** workspaces — TS packages + VS Code extension (see root `package.json`)
+- **Cargo** — `apps/server` + `packages/sync` (see root `Cargo.toml`)
+
+How to bootstrap: [tooling.md](./tooling.md).
