@@ -37,9 +37,11 @@ cargo run -p lobby-server
 
 ## CI
 
-Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) is **manual only** (`workflow_dispatch`) so it does not spend Actions minutes on every push/PR.
+
+Run it from GitHub → Actions → CI → **Run workflow** when you want a check.
 
 - **TypeScript:** `bun install --frozen-lockfile`, `typecheck`, `build`
 - **Rust:** `fmt --check`, `clippy -D warnings`, `test`, `build`
 
-Generate and commit `bun.lock` and `Cargo.lock` before relying on CI (`--frozen-lockfile` needs the Bun lockfile).
+Commit `bun.lock` and `Cargo.lock` before a manual run (`--frozen-lockfile` needs the Bun lockfile).
