@@ -42,6 +42,17 @@ Same repo. Same session. Different editors. Real collaboration.
 
 Early stage. Architecture and editor adapters are under active design. Contributions and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Repo layout
+
+```
+packages/   shared libs — protocol, sync, client SDK
+apps/       runnable services — session server
+editors/    VS Code, Neovim, JetBrains, …
+docs/       architecture & protocol notes
+```
+
+Details: [docs/monorepo.md](docs/monorepo.md).
+
 ## Docs
 
 | Doc | What it's for |
@@ -50,6 +61,7 @@ Early stage. Architecture and editor adapters are under active design. Contribut
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
 | [SECURITY.md](SECURITY.md) | How to report vulnerabilities |
 | [SUPPORT.md](SUPPORT.md) | Where to ask for help |
+| [docs/monorepo.md](docs/monorepo.md) | Monorepo layout |
 
 ## License
 
