@@ -60,6 +60,16 @@ export {
 } from "./presence.js";
 
 export {
+  DEFAULT_PTY_MODE,
+  TERMINAL_INPUT_ARBITRATION,
+  canOpenTerminal,
+  canWriteTerminal,
+  type PtyMode,
+  type TerminalCloseReason,
+  type TerminalInputArbitration,
+} from "./terminal.js";
+
+export {
   CRDT_STACK,
   DEFAULT_SYNC_FLUSH_DEBOUNCE_MS,
   DEFAULT_SYNC_MAX_FILE_BYTES,
@@ -114,6 +124,8 @@ export {
   type TerminalClose,
   type TerminalInput,
   type TerminalOpen,
+  type TerminalOpened,
   type TerminalOutput,
+  type TerminalResize,
   type WireMessage,
 } from "./messages.js";

@@ -9,6 +9,7 @@ import type {
   SessionRole,
 } from "./session.js";
 import type { TreeConflict, TreeOp } from "./sync.js";
+import type { TerminalCloseReason } from "./terminal.js";
 import type { ProtocolVersion } from "./version.js";
 import type { HostPath, Workspace } from "./workspace.js";
 
@@ -51,8 +52,10 @@ export type WireMessage =
   | TreeOpMessage
   | TreeConflictMessage
   | TerminalOpen
+  | TerminalOpened
   | TerminalInput
   | TerminalOutput
+  | TerminalResize
   | TerminalClose;
 
 // --- handshake / versioning ---
@@ -261,6 +264,19 @@ export type TerminalOpen = {
   terminalId: string;
   cols: number;
   rows: number;
+  /** Optional cwd hint (server may ignore if PTY cwd is fixed). */
+  cwd?: string;
+  title?: string;
+};
+
+export type TerminalOpened = {
+  type: "terminal.opened";
+  terminalId: string;
+  cols: number;
+  rows: number;
+  title?: string;
+  /** Participant who opened the tab. */
+  openedBy: string;
 };
 
 export type TerminalInput = {
@@ -275,9 +291,17 @@ export type TerminalOutput = {
   dataBase64: string;
 };
 
+export type TerminalResize = {
+  type: "terminal.resize";
+  terminalId: string;
+  cols: number;
+  rows: number;
+};
+
 export type TerminalClose = {
   type: "terminal.close";
   terminalId: string;
+  reason?: TerminalCloseReason;
 };
 
 /** Join helpers typed for docs/examples (not separate wire types). */

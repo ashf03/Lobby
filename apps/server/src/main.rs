@@ -1,6 +1,7 @@
 mod config;
 mod http;
 mod proto;
+mod pty;
 mod rate_limit;
 mod store;
 mod ws;

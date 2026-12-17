@@ -9,8 +9,11 @@ use parking_lot::Mutex;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
+use lobby_sync::SessionSync;
+
 use crate::config::Config;
 use crate::proto::{Participant, PresenceView, SessionView, WorkspaceView};
+use crate::pty::SessionPtys;
 
 pub type ConnTx = mpsc::UnboundedSender<String>;
 
@@ -38,6 +41,10 @@ pub struct Room {
     pub state: String,
     pub peers: HashMap<String, Peer>,
     pub last_activity: DateTime<Utc>,
+    /// In-memory yrs docs + tree index for this session.
+    pub sync: SessionSync,
+    /// Local PTY tabs (when `LOBBY_PTY_MODE=local`).
+    pub ptys: SessionPtys,
 }
 
 impl Room {
@@ -80,6 +87,7 @@ impl Room {
 }
 
 /// Pluggable persistence boundary (MVP = memory only).
+#[allow(dead_code)]
 pub trait SessionStore: Send + Sync {
     fn room_count(&self) -> usize;
 }

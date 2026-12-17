@@ -2,7 +2,7 @@
 
 Session server (Rust): rooms, presence relay, document/terminal fan-out.
 
-Self-hostable. Sync fan-out today; `yrs` apply/catch-up deepens next.
+Self-hostable. Sync: **yrs** apply + step1/step2 catch-up per room; tree ops with conflict events.
 Topology: **server-centric** WebSocket relay (no P2P/TURN in v0).
 
 ## Run

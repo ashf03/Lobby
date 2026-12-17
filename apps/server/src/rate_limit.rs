@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Simple token bucket per WebSocket connection.
 pub struct RateLimiter {
@@ -34,9 +34,5 @@ impl RateLimiter {
         let elapsed = now.duration_since(self.last).as_secs_f64();
         self.last = now;
         self.tokens = (self.tokens + elapsed * self.refill_per_sec).min(f64::from(self.capacity));
-    }
-
-    pub fn retry_after(&self) -> Duration {
-        Duration::from_millis(50)
     }
 }

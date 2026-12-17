@@ -72,6 +72,8 @@ Details: [docs/monorepo.md](docs/monorepo.md).
 | [docs/sync-testing.md](docs/sync-testing.md) | Sync fuzz/bench targets |
 | [docs/self-host.md](docs/self-host.md) | Run your own session server |
 | [docs/topology.md](docs/topology.md) | Server-centric relay (no P2P v0) |
+| [docs/terminals.md](docs/terminals.md) | Shared PTYs, roles, multi-writer |
+| [docs/sandbox.md](docs/sandbox.md) | Terminal sandbox guidance |
 
 ## License
 

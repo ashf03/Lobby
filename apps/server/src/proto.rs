@@ -77,6 +77,38 @@ pub enum Inbound {
     },
     #[serde(rename = "tree.op")]
     TreeOp { op: Value, #[serde(default, rename = "opId")] op_id: Option<String> },
+    #[serde(rename = "terminal.open")]
+    TerminalOpen {
+        #[serde(rename = "terminalId")]
+        terminal_id: String,
+        cols: u16,
+        rows: u16,
+        #[serde(default)]
+        cwd: Option<String>,
+        #[serde(default)]
+        title: Option<String>,
+    },
+    #[serde(rename = "terminal.input")]
+    TerminalInput {
+        #[serde(rename = "terminalId")]
+        terminal_id: String,
+        #[serde(rename = "dataBase64")]
+        data_base64: String,
+    },
+    #[serde(rename = "terminal.resize")]
+    TerminalResize {
+        #[serde(rename = "terminalId")]
+        terminal_id: String,
+        cols: u16,
+        rows: u16,
+    },
+    #[serde(rename = "terminal.close")]
+    TerminalClose {
+        #[serde(rename = "terminalId")]
+        terminal_id: String,
+        #[serde(default)]
+        reason: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

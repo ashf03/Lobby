@@ -172,22 +172,31 @@ async fn handle_text(
                 Inbound::SyncUpdate {
                     doc_id,
                     update_base64,
-                } => relay_sync(state, ctx, req_id, doc_id, update_base64)?,
-                Inbound::SyncStep1 { doc_id, .. } => {
-                    // Catch-up without yrs store yet: empty update (clients still converge via live updates).
-                    send_json(
-                        tx,
-                        &envelope(
-                            req_id,
-                            json!({
-                                "type": "sync.step2",
-                                "docId": doc_id,
-                                "updateBase64": "",
-                            }),
-                        ),
-                    )?;
+                } => relay_sync(state, tx, ctx, req_id, doc_id, update_base64)?,
+                Inbound::SyncStep1 {
+                    doc_id,
+                    state_vector_base64,
+                } => sync_step1(state, tx, ctx, req_id, doc_id, state_vector_base64)?,
+                Inbound::TreeOp { op, op_id } => relay_tree(state, tx, ctx, req_id, op, op_id)?,
+                Inbound::TerminalOpen {
+                    terminal_id,
+                    cols,
+                    rows,
+                    cwd,
+                    title,
+                } => terminal_open(state, tx, ctx, req_id, terminal_id, cols, rows, cwd, title)?,
+                Inbound::TerminalInput {
+                    terminal_id,
+                    data_base64,
+                } => terminal_input(state, tx, ctx, req_id, terminal_id, data_base64)?,
+                Inbound::TerminalResize {
+                    terminal_id,
+                    cols,
+                    rows,
+                } => terminal_resize(state, tx, ctx, req_id, terminal_id, cols, rows)?,
+                Inbound::TerminalClose { terminal_id, .. } => {
+                    terminal_close(state, tx, ctx, req_id, terminal_id)?
                 }
-                Inbound::TreeOp { op, op_id } => relay_tree(state, ctx, req_id, op, op_id)?,
                 Inbound::Hello { .. } | Inbound::Ping { .. } => unreachable!(),
             }
         }
@@ -284,6 +293,11 @@ fn create_session(
         state: "active".into(),
         peers,
         last_activity: now,
+        sync: lobby_sync::SessionSync::with_limits(
+            env_usize("LOBBY_SYNC_MAX_FILE_BYTES", 1_048_576),
+            env_usize("LOBBY_SYNC_MAX_UPDATE_BYTES", 512_000),
+        ),
+        ptys: crate::pty::SessionPtys::default(),
     };
 
     state.store.insert(room);
@@ -518,39 +532,43 @@ fn reconnect(
 
     let mut room = room_arc.lock();
     let now = Utc::now();
-    let Some(peer) = room.peers.get_mut(&participant_id) else {
-        return send_json(
-            tx,
-            &envelope(
-                req_id.clone(),
-                error_msg("unauthorized", "unknown participant", req_id),
-            ),
-        );
+    let (new_token, is_host, self_p) = {
+        let Some(peer) = room.peers.get_mut(&participant_id) else {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "unknown participant", req_id),
+                ),
+            );
+        };
+
+        if peer.reconnect_token != reconnect_token || now > peer.reconnect_deadline {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "reconnect token invalid or expired", req_id),
+                ),
+            );
+        }
+
+        let new_token = new_reconnect_token();
+        peer.reconnect_token = new_token.clone();
+        peer.reconnect_deadline =
+            now + ChronoDuration::seconds(state.config.reconnect_grace_secs as i64);
+        peer.conn = Some(PeerConn {
+            conn_id: ctx.conn_id.clone(),
+            tx: tx.clone(),
+        });
+        let is_host = peer.participant.role == "host";
+        let self_p = peer.participant.clone();
+        (new_token, is_host, self_p)
     };
-
-    if peer.reconnect_token != reconnect_token || now > peer.reconnect_deadline {
-        return send_json(
-            tx,
-            &envelope(
-                req_id.clone(),
-                error_msg("unauthorized", "reconnect token invalid or expired", req_id),
-            ),
-        );
-    }
-
-    let new_token = new_reconnect_token();
-    peer.reconnect_token = new_token.clone();
-    peer.reconnect_deadline =
-        now + ChronoDuration::seconds(state.config.reconnect_grace_secs as i64);
-    peer.conn = Some(PeerConn {
-        conn_id: ctx.conn_id.clone(),
-        tx: tx.clone(),
-    });
     room.last_activity = now;
 
     let session = room.session_view();
-    let workspace = workspace_for_peer(&room.workspace, peer.participant.role == "host");
-    let self_p = peer.participant.clone();
+    let workspace = workspace_for_peer(&room.workspace, is_host);
     let presence_list = room.presence_list();
     drop(room);
 
@@ -713,34 +731,36 @@ fn relay_presence(
     };
 
     let mut room = room_arc.lock();
-    let Some(peer) = room.peers.get_mut(participant_id) else {
-        return send_json(
-            tx,
-            &envelope(
-                req_id.clone(),
-                error_msg("unauthorized", "not a participant", req_id),
-            ),
-        );
-    };
+    let presence = {
+        let Some(peer) = room.peers.get_mut(participant_id) else {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        };
 
-    let now = Utc::now().to_rfc3339();
-    if let Some(name) = patch.display_name {
-        peer.presence.display_name = name.clone();
-        peer.participant.display_name = name;
-    }
-    if let Some(path) = patch.active_path {
-        peer.presence.active_path = path;
-    }
-    if let Some(cursor) = patch.cursor {
-        peer.presence.cursor = cursor;
-    }
-    if let Some(selection) = patch.selection {
-        peer.presence.selection = selection;
-    }
-    peer.presence.updated_at = now;
+        let now = Utc::now().to_rfc3339();
+        if let Some(name) = patch.display_name {
+            peer.presence.display_name = name.clone();
+            peer.participant.display_name = name;
+        }
+        if let Some(path) = patch.active_path {
+            peer.presence.active_path = path;
+        }
+        if let Some(cursor) = patch.cursor {
+            peer.presence.cursor = cursor;
+        }
+        if let Some(selection) = patch.selection {
+            peer.presence.selection = selection;
+        }
+        peer.presence.updated_at = now;
+        peer.presence.clone()
+    };
     room.last_activity = Utc::now();
 
-    let presence = peer.presence.clone();
     let msg = envelope(
         None,
         json!({
@@ -755,6 +775,7 @@ fn relay_presence(
 
 fn relay_sync(
     state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
     ctx: &ConnCtx,
     req_id: Option<String>,
     doc_id: String,
@@ -763,20 +784,57 @@ fn relay_sync(
     let (Some(session_id), Some(participant_id)) =
         (ctx.session_id.as_ref(), ctx.participant_id.as_ref())
     else {
-        return Ok(());
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
     };
     let Some(room_arc) = state.store.get(session_id) else {
-        return Ok(());
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
     };
-    let room = room_arc.lock();
-    let Some(peer) = room.peers.get(participant_id) else {
-        return Ok(());
+    let mut room = room_arc.lock();
+    let role = match room.peers.get(participant_id) {
+        Some(peer) => peer.participant.role.clone(),
+        None => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        }
     };
-    if peer.participant.role == "viewer" {
-        // no tx here easily for error — skip (viewers shouldn't send)
-        let _ = req_id;
-        return Ok(());
+    if role == "viewer" {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("forbidden", "viewers cannot sync writes", req_id),
+            ),
+        );
     }
+
+    if let Err(e) = room.sync.docs.apply_update_b64(&doc_id, &update_base64) {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", &e.to_string(), req_id),
+            ),
+        );
+    }
+    room.last_activity = Utc::now();
+
     let msg = envelope(
         None,
         json!({
@@ -790,28 +848,159 @@ fn relay_sync(
     Ok(())
 }
 
+fn sync_step1(
+    state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
+    ctx: &ConnCtx,
+    req_id: Option<String>,
+    doc_id: String,
+    state_vector_base64: String,
+) -> Result<(), String> {
+    let Some(session_id) = ctx.session_id.as_ref() else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
+    };
+    let Some(room_arc) = state.store.get(session_id) else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
+    };
+    let mut room = room_arc.lock();
+    match room
+        .sync
+        .docs
+        .encode_catchup_b64(&doc_id, &state_vector_base64)
+    {
+        Ok(update_base64) => send_json(
+            tx,
+            &envelope(
+                req_id,
+                json!({
+                    "type": "sync.step2",
+                    "docId": doc_id,
+                    "updateBase64": update_base64,
+                }),
+            ),
+        ),
+        Err(e) => send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", &e.to_string(), req_id),
+            ),
+        ),
+    }
+}
+
 fn relay_tree(
     state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
     ctx: &ConnCtx,
-    _req_id: Option<String>,
+    req_id: Option<String>,
     op: Value,
     op_id: Option<String>,
 ) -> Result<(), String> {
     let (Some(session_id), Some(participant_id)) =
         (ctx.session_id.as_ref(), ctx.participant_id.as_ref())
     else {
-        return Ok(());
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
     };
     let Some(room_arc) = state.store.get(session_id) else {
-        return Ok(());
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
     };
-    let room = room_arc.lock();
-    let Some(peer) = room.peers.get(participant_id) else {
-        return Ok(());
+    let mut room = room_arc.lock();
+    let role = match room.peers.get(participant_id) {
+        Some(peer) => peer.participant.role.clone(),
+        None => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        }
     };
-    if peer.participant.role == "viewer" {
+    if role == "viewer" {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("forbidden", "viewers cannot mutate the tree", req_id),
+            ),
+        );
+    }
+
+    let tree_op: lobby_sync::TreeOp = match serde_json::from_value(op.clone()) {
+        Ok(o) => o,
+        Err(e) => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("bad_request", &format!("invalid tree.op: {e}"), req_id),
+                ),
+            );
+        }
+    };
+
+    if let Err(conflict) = room.sync.tree.apply(&tree_op, Some(participant_id)) {
+        let msg = envelope(
+            req_id,
+            json!({
+                "type": "tree.conflict",
+                "conflict": conflict,
+                "opId": op_id,
+            }),
+        );
+        let payload = serde_json::to_string(&msg).unwrap();
+        // Tell origin about the conflict; also fan out so peers can show UI.
+        let _ = tx.send(payload.clone());
+        room.broadcast(Some(&ctx.conn_id), &payload);
         return Ok(());
     }
+
+    // Mirror create into blocked-doc policy when skip/lock.
+    if tree_op.kind == lobby_sync::TreeOpKind::Create {
+        if let Some(mode) = tree_op.sync_mode {
+            match mode {
+                lobby_sync::FileSyncMode::Skip => {
+                    room.sync
+                        .docs
+                        .mark_blocked(&tree_op.path, lobby_sync::BlockReason::Skip);
+                }
+                lobby_sync::FileSyncMode::Lock => {
+                    room.sync
+                        .docs
+                        .mark_blocked(&tree_op.path, lobby_sync::BlockReason::Lock);
+                }
+                lobby_sync::FileSyncMode::Crdt => {}
+            }
+        }
+    }
+
+    room.last_activity = Utc::now();
     let msg = envelope(
         None,
         json!({
@@ -823,6 +1012,383 @@ fn relay_tree(
     let payload = serde_json::to_string(&msg).unwrap();
     room.broadcast(Some(&ctx.conn_id), &payload);
     Ok(())
+}
+
+fn terminal_open(
+    state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
+    ctx: &ConnCtx,
+    req_id: Option<String>,
+    terminal_id: String,
+    cols: u16,
+    rows: u16,
+    cwd: Option<String>,
+    title: Option<String>,
+) -> Result<(), String> {
+    let (Some(session_id), Some(participant_id)) =
+        (ctx.session_id.clone(), ctx.participant_id.clone())
+    else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
+    };
+
+    let Some(room_arc) = state.store.get(&session_id) else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
+    };
+
+    let (role, host_root, opened_by) = {
+        let room = room_arc.lock();
+        let Some(peer) = room.peers.get(&participant_id) else {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        };
+        (
+            peer.participant.role.clone(),
+            room.workspace.host_root_path.clone(),
+            participant_id.clone(),
+        )
+    };
+
+    if role == "viewer" {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("forbidden", "viewers cannot open terminals", req_id),
+            ),
+        );
+    }
+
+    if !state.config.pty_local() {
+        // Relay mode: acknowledge + fan-out; host client owns the real PTY later.
+        let opened = envelope(
+            req_id,
+            json!({
+                "type": "terminal.opened",
+                "terminalId": terminal_id,
+                "cols": cols,
+                "rows": rows,
+                "title": title,
+                "openedBy": opened_by,
+            }),
+        );
+        let payload = serde_json::to_string(&opened).unwrap();
+        let _ = tx.send(payload.clone());
+        room_arc.lock().broadcast(Some(&ctx.conn_id), &payload);
+        return Ok(());
+    }
+
+    {
+        let room = room_arc.lock();
+        if room.ptys.len() >= state.config.max_terminals_per_session {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("rate_limited", "too many terminals in session", req_id),
+                ),
+            );
+        }
+    }
+
+    let cwd = cwd
+        .or(state.config.pty_cwd.clone())
+        .or(host_root);
+
+    let mut room = room_arc.lock();
+    if let Err(e) = room.ptys.open(
+        state.clone(),
+        session_id,
+        terminal_id.clone(),
+        cols.max(1),
+        rows.max(1),
+        cwd,
+    ) {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("internal", &format!("pty open failed: {e}"), req_id),
+            ),
+        );
+    }
+    room.last_activity = Utc::now();
+
+    let opened = envelope(
+        req_id,
+        json!({
+            "type": "terminal.opened",
+            "terminalId": terminal_id,
+            "cols": cols,
+            "rows": rows,
+            "title": title,
+            "openedBy": opened_by,
+        }),
+    );
+    let payload = serde_json::to_string(&opened).unwrap();
+    let _ = tx.send(payload.clone());
+    room.broadcast(Some(&ctx.conn_id), &payload);
+    Ok(())
+}
+
+fn terminal_input(
+    state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
+    ctx: &ConnCtx,
+    req_id: Option<String>,
+    terminal_id: String,
+    data_base64: String,
+) -> Result<(), String> {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine};
+
+    let (Some(session_id), Some(participant_id)) =
+        (ctx.session_id.as_ref(), ctx.participant_id.as_ref())
+    else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
+    };
+    let Some(room_arc) = state.store.get(session_id) else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
+    };
+
+    let room = room_arc.lock();
+    let role = match room.peers.get(participant_id) {
+        Some(p) => p.participant.role.clone(),
+        None => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        }
+    };
+    if role == "viewer" {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("forbidden", "viewers cannot write to terminals", req_id),
+            ),
+        );
+    }
+
+    if !state.config.pty_local() {
+        // Fan-out input to peers (host bridge consumes it).
+        let msg = envelope(
+            None,
+            json!({
+                "type": "terminal.input",
+                "terminalId": terminal_id,
+                "dataBase64": data_base64,
+            }),
+        );
+        let payload = serde_json::to_string(&msg).unwrap();
+        room.broadcast(Some(&ctx.conn_id), &payload);
+        return Ok(());
+    }
+
+    let raw = match B64.decode(&data_base64) {
+        Ok(b) => b,
+        Err(_) => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("bad_request", "invalid dataBase64", req_id),
+                ),
+            );
+        }
+    };
+    if let Err(e) = room.ptys.write(&terminal_id, &raw) {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", &e, req_id),
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn terminal_resize(
+    state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
+    ctx: &ConnCtx,
+    req_id: Option<String>,
+    terminal_id: String,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
+    let (Some(session_id), Some(participant_id)) =
+        (ctx.session_id.as_ref(), ctx.participant_id.as_ref())
+    else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
+    };
+    let Some(room_arc) = state.store.get(session_id) else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
+    };
+    let mut room = room_arc.lock();
+    let role = match room.peers.get(participant_id) {
+        Some(p) => p.participant.role.clone(),
+        None => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        }
+    };
+    if role == "viewer" {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("forbidden", "viewers cannot resize terminals", req_id),
+            ),
+        );
+    }
+
+    if state.config.pty_local() {
+        if let Err(e) = room.ptys.resize(&terminal_id, cols.max(1), rows.max(1)) {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("not_found", &e, req_id),
+                ),
+            );
+        }
+    }
+
+    let msg = envelope(
+        None,
+        json!({
+            "type": "terminal.resize",
+            "terminalId": terminal_id,
+            "cols": cols,
+            "rows": rows,
+        }),
+    );
+    let payload = serde_json::to_string(&msg).unwrap();
+    room.broadcast(Some(&ctx.conn_id), &payload);
+    let _ = req_id;
+    Ok(())
+}
+
+fn terminal_close(
+    state: &Arc<AppState>,
+    tx: &mpsc::UnboundedSender<String>,
+    ctx: &ConnCtx,
+    req_id: Option<String>,
+    terminal_id: String,
+) -> Result<(), String> {
+    let (Some(session_id), Some(participant_id)) =
+        (ctx.session_id.as_ref(), ctx.participant_id.as_ref())
+    else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("bad_request", "not in a session", req_id),
+            ),
+        );
+    };
+    let Some(room_arc) = state.store.get(session_id) else {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("not_found", "session not found", req_id),
+            ),
+        );
+    };
+    let mut room = room_arc.lock();
+    let role = match room.peers.get(participant_id) {
+        Some(p) => p.participant.role.clone(),
+        None => {
+            return send_json(
+                tx,
+                &envelope(
+                    req_id.clone(),
+                    error_msg("unauthorized", "not a participant", req_id),
+                ),
+            );
+        }
+    };
+    if role == "viewer" {
+        return send_json(
+            tx,
+            &envelope(
+                req_id.clone(),
+                error_msg("forbidden", "viewers cannot close terminals", req_id),
+            ),
+        );
+    }
+
+    room.ptys.close(&terminal_id);
+    let msg = envelope(
+        req_id,
+        json!({
+            "type": "terminal.close",
+            "terminalId": terminal_id,
+            "reason": "client",
+        }),
+    );
+    let payload = serde_json::to_string(&msg).unwrap();
+    let _ = tx.send(payload.clone());
+    room.broadcast(Some(&ctx.conn_id), &payload);
+    Ok(())
+}
+
+fn env_usize(key: &str, default: usize) -> usize {
+    std::env::var(key)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
 }
 
 fn detach_peer(state: &Arc<AppState>, session_id: &str, participant_id: &str, remove: bool) {
@@ -864,8 +1430,19 @@ fn detach_peer(state: &Arc<AppState>, session_id: &str, participant_id: &str, re
 
     room.last_activity = now;
 
+    let is_host = room.host_id == participant_id;
+    // Host drop: kill PTYs (reconnect does not restore shells).
+    if is_host {
+        drop(room);
+        crate::pty::close_all_and_notify(state, session_id, "host_disconnect");
+        let Some(room_arc) = state.store.get(session_id) else {
+            return;
+        };
+        room = room_arc.lock();
+    }
+
     // If host fully left (removed), end session. If only disconnected, keep for reconnect.
-    if remove && room.host_id == participant_id {
+    if remove && is_host {
         let end = envelope(
             None,
             json!({

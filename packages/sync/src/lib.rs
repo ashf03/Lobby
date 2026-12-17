@@ -1,26 +1,36 @@
-//! Server-side sync engine. `yrs` integration comes next.
+//! Server-side sync engine using [`yrs`] (Yjs-compatible).
 //!
-//! Policy & scenarios: `docs/sync.md`, `docs/sync-testing.md`.
+//! Policy: `docs/sync.md`. Scenarios: `docs/sync-testing.md`.
 
-/// Placeholder so the crate typechecks before CRDT work lands.
+mod docs;
+mod tree;
+
+pub use docs::{BlockReason, DocStore, SyncError, TREE_DOC_ID};
+pub use tree::{
+    FileSyncMode, TreeConflict, TreeConflictReason, TreeEntryKind, TreeIndex, TreeOp, TreeOpKind,
+};
+
+/// Crate version helper for the binary.
 pub fn sync_crate_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// Well-known tree doc id (must match protocol `TREE_DOC_ID`).
-pub const TREE_DOC_ID: &str = ".";
+/// Per-session sync state: yrs docs + directory tree index.
+#[derive(Default)]
+pub struct SessionSync {
+    pub docs: DocStore,
+    pub tree: TreeIndex,
+}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn version_is_nonempty() {
-        assert!(!sync_crate_version().is_empty());
+impl SessionSync {
+    pub fn new() -> Self {
+        Self::default()
     }
 
-    #[test]
-    fn tree_doc_id_is_dot() {
-        assert_eq!(TREE_DOC_ID, ".");
+    pub fn with_limits(max_file_bytes: usize, max_update_bytes: usize) -> Self {
+        Self {
+            docs: DocStore::with_limits(max_file_bytes, max_update_bytes),
+            tree: TreeIndex::default(),
+        }
     }
 }

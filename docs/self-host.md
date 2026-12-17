@@ -75,9 +75,17 @@ lobby.example.com {
 }
 ```
 
+## Shared terminals
+
+Default `LOBBY_PTY_MODE=local` spawns shells on this machine (cwd from
+`session.create` `hostRootPath` or `LOBBY_PTY_CWD`). Read
+[terminals.md](./terminals.md) and [sandbox.md](./sandbox.md) before exposing
+the server beyond localhost.
+
 ## Ops notes
 
 - Structured logs are JSON on stdout (`tracing`); include `session_id` / `conn_id` fields when present.
 - Graceful shutdown: SIGINT / SIGTERM drains the HTTP server.
 - Idle reaper runs about every 30s using `LOBBY_SESSION_IDLE_SECS` / max age.
 - Do not expose an unauthenticated public relay without rate limits and abuse monitoring.
+- Never run `LOBBY_PTY_MODE=local` as an open internet relay.

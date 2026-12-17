@@ -2,11 +2,15 @@
 
 Server-side collaborative sync (**yrs**, Yjs-compatible).
 
-| Side | Stack |
+| Piece | Role |
 | --- | --- |
-| This crate / `apps/server` | Rust + `yrs` |
-| `@lobby/client` | TypeScript + Yjs |
+| `DocStore` | Per-`docId` yrs docs; `apply_update_b64`, `encode_catchup_b64` (step1→step2) |
+| `TreeIndex` | Directory create/rename/delete/move + `tree.conflict` |
+| `SessionSync` | Both, held on each in-memory room |
 
-Strategy and topology: [`docs/sync.md`](../../docs/sync.md).
+```bash
+cargo test -p lobby-sync
+cargo bench -p lobby-sync
+```
 
-Editor adapters never import this crate; they speak `sync.update` on the wire (or use the TS client).
+Strategy: [`docs/sync.md`](../../docs/sync.md). Scenarios: [`docs/sync-testing.md`](../../docs/sync-testing.md).
