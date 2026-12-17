@@ -95,3 +95,7 @@ env/
 *.bak
 *.orig
 .history/
+
+# Local planning (do not push)
+PLAN.md
+plan.md
