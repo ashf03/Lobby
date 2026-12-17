@@ -12,7 +12,8 @@
     "packages/protocol",
     "packages/client",
     "packages/shared",
-    "editors/vscode"
+    "editors/vscode",
+    "editors/neovim/bridge"
   ],
   "scripts": {
     "build": "bun run --filter '*' build",

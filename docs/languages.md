@@ -10,12 +10,12 @@
 | `packages/client` | **TypeScript (Yjs)** | Session SDK for VS Code and any TS consumer |
 | `packages/shared` | **TypeScript** | Small TS-side helpers only |
 | `editors/vscode` | **TypeScript** | Native |
-| `editors/neovim` | **Lua** | Speaks the wire protocol (optional tiny helper later) |
-| `editors/jetbrains` | **Kotlin** | Speaks the wire protocol |
+| `editors/neovim` | **Lua** + **Bun/Node bridge** | Lua binds buffers/UI; `@lobby/neovim-bridge` runs `@lobby/client` (Yjs) over stdio |
+| `editors/jetbrains` | **Kotlin** | Speaks the wire protocol (helper OK later) |
 
 **Boundary:** clients and server meet on the **wire protocol**. Yjs on TS clients ↔ `yrs` on the Rust server. Do not FFI Rust into the VS Code extension unless there is a proven need — keep the split at the network.
 
-**Rule:** non-TS editors do not need the TS SDK. They implement the protocol (or call a small helper). TS + Yjs is the reference *client*; Rust + `yrs` is the reference *server*.
+**Rule:** non-TS editors do not need to reimplement Yjs in-process. They implement the protocol **or** call a small helper (Neovim uses the TS bridge so CRDT updates stay compatible with VS Code). TS + Yjs is the reference *client*; Rust + `yrs` is the reference *server*.
 
 ---
 

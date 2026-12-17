@@ -4,10 +4,11 @@ Two package managers, one repo.
 
 | World | Tool | Covers |
 | --- | --- | --- |
-| TypeScript | **Bun** workspaces | `packages/protocol`, `packages/client`, `packages/shared`, `editors/vscode` |
+| TypeScript | **Bun** workspaces | `packages/protocol`, `packages/client`, `packages/shared`, `editors/vscode`, `editors/neovim/bridge` |
 | Rust | **Cargo** workspace | `apps/server`, `packages/sync` (`lobby-sync`) |
+| Neovim UI | **Lua** (runtime) | `editors/neovim/lua` — not a Bun package; talks to the bridge over stdio |
 
-Neovim and JetBrains stay outside both workspaces until those adapters exist.
+JetBrains stays outside these workspaces until that adapter exists.
 
 ## Prerequisites
 

@@ -34,7 +34,7 @@ lobby/
 
 ## Languages
 
-**Rust** for `apps/server` and server-side sync (`yrs`). **TypeScript** for protocol, client SDK (Yjs), and VS Code. Neovim = Lua; JetBrains = Kotlin.
+**Rust** for `apps/server` and server-side sync (`yrs`). **TypeScript** for protocol, client SDK (Yjs), VS Code, and the Neovim bridge. Neovim UI = Lua; JetBrains = Kotlin.
 
 Full comparison + rationale: [languages.md](./languages.md).
 

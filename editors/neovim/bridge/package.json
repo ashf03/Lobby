@@ -1,0 +1,27 @@
+{
+  "name": "@lobby/neovim-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "lobby-neovim-bridge": "./dist/main.cjs"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "bun run --filter @lobby/protocol build && bun run --filter @lobby/shared build && bun run --filter @lobby/client build && esbuild src/main.ts --bundle --outfile=dist/main.cjs --format=cjs --platform=node --banner:js='#!/usr/bin/env node' --sourcemap",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@lobby/client": "workspace:*",
+    "@lobby/protocol": "workspace:*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.3"
+  }
+}
