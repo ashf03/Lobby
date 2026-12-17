@@ -4,7 +4,10 @@
     "outDir": "dist",
     "rootDir": "src",
     "lib": ["ES2022"],
-    "types": ["vscode"]
+    "types": ["vscode", "node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": true
   },
   "include": ["src/**/*"],
   "references": [

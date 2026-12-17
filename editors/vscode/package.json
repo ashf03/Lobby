@@ -10,22 +10,63 @@
     "vscode": "^1.85.0"
   },
   "categories": ["Other"],
-  "activationEvents": [],
+  "activationEvents": [
+    "onCommand:lobby.startSession",
+    "onCommand:lobby.joinSession",
+    "onCommand:lobby.leaveSession",
+    "onCommand:lobby.copyJoinCode"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
-    "commands": []
+    "commands": [
+      {
+        "command": "lobby.startSession",
+        "title": "Lobby: Start Session"
+      },
+      {
+        "command": "lobby.joinSession",
+        "title": "Lobby: Join Session"
+      },
+      {
+        "command": "lobby.leaveSession",
+        "title": "Lobby: Leave Session"
+      },
+      {
+        "command": "lobby.copyJoinCode",
+        "title": "Lobby: Copy Join Code"
+      }
+    ],
+    "configuration": {
+      "title": "Lobby",
+      "properties": {
+        "lobby.serverUrl": {
+          "type": "string",
+          "default": "ws://127.0.0.1:7420/v0/ws",
+          "description": "WebSocket URL for lobby-server"
+        },
+        "lobby.displayName": {
+          "type": "string",
+          "default": "",
+          "description": "Display name in sessions (empty = OS username)"
+        }
+      }
+    }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "watch": "bun run build -- --watch"
   },
   "dependencies": {
     "@lobby/client": "workspace:*",
-    "@lobby/protocol": "workspace:*"
+    "@lobby/protocol": "workspace:*",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@types/vscode": "^1.85.0",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.25.0",
     "typescript": "^5.7.3"
   }
 }
