@@ -1,8 +1,12 @@
-# sync
+# lobby-sync
 
-Collaborative sync engine — per-file documents and directory tree ops.
+Server-side collaborative sync (**yrs**, Yjs-compatible).
 
-- **Server:** Rust + `yrs` (lives with or next to `apps/server`)
-- **Client:** TypeScript + Yjs (via `packages/client`)
+| Side | Stack |
+| --- | --- |
+| This crate / `apps/server` | Rust + `yrs` |
+| `@lobby/client` | TypeScript + Yjs |
 
-Editor adapters never talk to sync internals directly — only through the client SDK or wire protocol.
+Strategy and topology: [`docs/sync.md`](../../docs/sync.md).
+
+Editor adapters never import this crate; they speak `sync.update` on the wire (or use the TS client).

@@ -8,6 +8,7 @@ import type {
   SessionId,
   SessionRole,
 } from "./session.js";
+import type { TreeConflict, TreeOp } from "./sync.js";
 import type { ProtocolVersion } from "./version.js";
 import type { HostPath, Workspace } from "./workspace.js";
 
@@ -45,6 +46,10 @@ export type WireMessage =
   | Pong
   | ErrorMessage
   | SyncUpdate
+  | SyncStep1
+  | SyncStep2
+  | TreeOpMessage
+  | TreeConflictMessage
   | TerminalOpen
   | TerminalInput
   | TerminalOutput
@@ -220,6 +225,35 @@ export type SyncUpdate = {
   type: "sync.update";
   docId: string;
   updateBase64: string;
+};
+
+/** Client → server (or peer via server): Yjs state vector for catch-up. */
+export type SyncStep1 = {
+  type: "sync.step1";
+  docId: string;
+  /** Base64-encoded state vector. */
+  stateVectorBase64: string;
+};
+
+/** Reply with updates the sender lacks (Yjs step2 / encoded state). */
+export type SyncStep2 = {
+  type: "sync.step2";
+  docId: string;
+  updateBase64: string;
+};
+
+export type TreeOpMessage = {
+  type: "tree.op";
+  op: TreeOp;
+  /** Client op id for ack/conflict correlation; optional. */
+  opId?: string;
+};
+
+export type TreeConflictMessage = {
+  type: "tree.conflict";
+  conflict: TreeConflict;
+  /** Echo of `tree.op` `opId` when this answers a specific op. */
+  opId?: string;
 };
 
 export type TerminalOpen = {

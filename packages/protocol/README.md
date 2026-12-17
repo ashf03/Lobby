@@ -15,6 +15,7 @@ No networking. No CRDT. Just the contract apps and editors agree on.
 | Authn / authz | `auth.ts` |
 | Heartbeat / reconnect / TTL | `keepalive.ts` |
 | Presence | `presence.ts` — active file, cursor, selection |
+| Sync / CRDT | `sync.ts` — Yjs/yrs stack, `docId` ↔ path |
 | Messages | `messages.ts` — `Envelope`, `WireMessage` |
 
 Spec: [`docs/protocol.md`](../../docs/protocol.md), [`docs/presence.md`](../../docs/presence.md).

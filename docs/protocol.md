@@ -111,7 +111,9 @@ When expiry fires, server broadcasts `session.end` with `reason: "idle_expired"`
 | `ping` / `pong` | C↔S | Heartbeat |
 | `error` | S→C (or C→S later) | `unauthorized`, `forbidden`, … |
 | `presence.update` / `state` / `peer` | C→S / S→C | Active file, cursor, selection (see [presence.md](./presence.md)) |
-| `sync.update` | C↔S | CRDT bytes (payload filled in Phase 2) |
+| `sync.update` | C↔S | Incremental Yjs/yrs update (see [sync.md](./sync.md)) |
+| `sync.step1` / `sync.step2` | C↔S | State-vector catch-up for late joiners |
+| `tree.op` / `tree.conflict` | C↔S / S→C | Directory create/rename/delete/move + visible clashes |
 | `terminal.*` | C↔S | PTY open/input/output/close (Phase 4) |
 
 ## Related docs

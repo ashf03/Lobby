@@ -68,6 +68,8 @@ Details: [docs/monorepo.md](docs/monorepo.md).
 | [docs/workspace.md](docs/workspace.md) | Workspace model (live mount vs snapshot) |
 | [docs/protocol.md](docs/protocol.md) | Wire protocol, auth, heartbeats |
 | [docs/presence.md](docs/presence.md) | Presence, cursors, selections |
+| [docs/sync.md](docs/sync.md) | CRDT strategy + sync policies |
+| [docs/sync-testing.md](docs/sync-testing.md) | Sync fuzz/bench targets |
 
 ## License
 

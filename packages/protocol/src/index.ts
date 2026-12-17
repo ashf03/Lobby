@@ -60,6 +60,25 @@ export {
 } from "./presence.js";
 
 export {
+  CRDT_STACK,
+  DEFAULT_SYNC_FLUSH_DEBOUNCE_MS,
+  DEFAULT_SYNC_MAX_FILE_BYTES,
+  DEFAULT_SYNC_MAX_UPDATE_BYTES,
+  TREE_DOC_ID,
+  UNDO_POLICY,
+  docIdForPath,
+  pathForDocId,
+  type CrdtStack,
+  type FileSyncMode,
+  type TreeConflict,
+  type TreeConflictReason,
+  type TreeEntryKind,
+  type TreeOp,
+  type TreeOpKind,
+  type UndoPolicy,
+} from "./sync.js";
+
+export {
   isJoinCodeAuth,
   type CreateOrJoinSuccess,
   type Envelope,
@@ -87,7 +106,11 @@ export {
   type SessionReconnect,
   type SessionResumed,
   type SessionState as SessionStateMessage,
+  type SyncStep1,
+  type SyncStep2,
   type SyncUpdate,
+  type TreeConflictMessage,
+  type TreeOpMessage,
   type TerminalClose,
   type TerminalInput,
   type TerminalOpen,
