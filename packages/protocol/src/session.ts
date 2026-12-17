@@ -5,6 +5,8 @@
  * shared contract for clients and docs. Wire messages come in a later step.
  */
 
+import type { WorkspaceId } from "./workspace.js";
+
 /** Opaque session id (server-issued, not the human join code). */
 export type SessionId = string;
 
@@ -45,14 +47,19 @@ export type Session = {
   state: SessionState;
   /** ISO-8601 creation time. */
   createdAt: string;
+  /** Workspace bound to this session (exactly one). See `workspace.ts`. */
+  workspaceId: WorkspaceId;
 };
 
-/** Permissions implied by role (document-level; enforcement is server-side). */
+/** Permissions implied by role (enforcement is server-side). */
 export type SessionCapabilities = {
   editDocuments: boolean;
+  /** Observe PTY output. Always true in v0 for connected peers. */
+  readTerminal: boolean;
+  /** Send PTY input / open terminals. */
   writeTerminal: boolean;
+  /** Kick, rotate join code, transfer host, end session, change roles. */
   manageSession: boolean;
-  /** Invite / kick / rotate join code / transfer host / end session */
 };
 
 export function capabilitiesFor(role: SessionRole): SessionCapabilities {
@@ -60,18 +67,21 @@ export function capabilitiesFor(role: SessionRole): SessionCapabilities {
     case "host":
       return {
         editDocuments: true,
+        readTerminal: true,
         writeTerminal: true,
         manageSession: true,
       };
     case "editor":
       return {
         editDocuments: true,
+        readTerminal: true,
         writeTerminal: true,
         manageSession: false,
       };
     case "viewer":
       return {
         editDocuments: false,
+        readTerminal: true,
         writeTerminal: false,
         manageSession: false,
       };

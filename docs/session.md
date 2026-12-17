@@ -2,7 +2,8 @@
 
 A **session** is a temporary room where people collaborate on one workspace:
 same files, presence, shared terminals. Editors connect as participants; the
-server owns the room state.
+server owns the room state. The file tree itself is the [workspace model](./workspace.md)
+(default: live mount of the host’s project directory).
 
 ## Entities
 
@@ -26,13 +27,15 @@ server owns the room state.
 
 ## Roles
 
-| Role | Edit files | Terminal write | Manage session\* |
-| --- | --- | --- | --- |
-| `host` | yes | yes | yes |
-| `editor` | yes | yes | no |
-| `viewer` | no | no | no |
+| Role | Edit files | Terminal read | Terminal write | Manage session\* |
+| --- | --- | --- | --- | --- |
+| `host` | yes | yes | yes | yes |
+| `editor` | yes | yes | yes | no |
+| `viewer` | no | yes | no | no |
 
 \*Manage = kick, rotate join code, transfer host, end session, change roles.
+
+Full authz + wire messages: [protocol.md](./protocol.md).
 
 - Creating a session makes you `host`.
 - Joining via join code defaults to `editor` (`DEFAULT_JOIN_ROLE`).

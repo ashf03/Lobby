@@ -65,6 +65,9 @@ Details: [docs/monorepo.md](docs/monorepo.md).
 | [docs/languages.md](docs/languages.md) | Language choices |
 | [docs/tooling.md](docs/tooling.md) | Bun + Cargo bootstrap |
 | [docs/session.md](docs/session.md) | Session model (id, join code, roles) |
+| [docs/workspace.md](docs/workspace.md) | Workspace model (live mount vs snapshot) |
+| [docs/protocol.md](docs/protocol.md) | Wire protocol, auth, heartbeats |
+| [docs/presence.md](docs/presence.md) | Presence, cursors, selections |
 
 ## License
 
