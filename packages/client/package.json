@@ -14,13 +14,17 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test",
+    "test:integration": "bun test tests/integration.test.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {
     "@lobby/protocol": "workspace:*",
-    "@lobby/shared": "workspace:*"
+    "@lobby/shared": "workspace:*",
+    "yjs": "^13.6.24"
   },
   "devDependencies": {
+    "@types/bun": "^1.2.2",
     "typescript": "^5.7.3"
   }
 }

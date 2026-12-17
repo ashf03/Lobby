@@ -21,6 +21,7 @@ Neovim and JetBrains stay outside both workspaces until those adapters exist.
 bun install
 bun run build
 bun run typecheck
+bun run --filter @lobby/client test   # integration tests (spawns lobby-server)
 
 # Rust
 cargo check
