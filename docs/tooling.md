@@ -22,7 +22,8 @@ JetBrains stays outside these workspaces until that adapter exists.
 bun install
 bun run build
 bun run typecheck
-bun run --filter @lobby/client test   # integration tests (spawns lobby-server)
+bun run --filter @lobby/client test              # client ↔ server
+bun run --filter @lobby/neovim-bridge test       # VS Code client ↔ Neovim bridge
 
 # Rust
 cargo check

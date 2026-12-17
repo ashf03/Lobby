@@ -11,6 +11,8 @@
   "scripts": {
     "build": "bun run --filter @lobby/protocol build && bun run --filter @lobby/shared build && bun run --filter @lobby/client build && esbuild src/main.ts --bundle --outfile=dist/main.cjs --format=cjs --platform=node --banner:js='#!/usr/bin/env node' --sourcemap",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test tests/",
+    "test:cross-editor": "bun test tests/cross-editor.test.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {

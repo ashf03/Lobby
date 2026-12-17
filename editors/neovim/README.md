@@ -53,6 +53,14 @@ Status string is also in `g:lobby_status` / `g:lobby_join_code` (add to your sta
 
 ## Cross-editor check (VS Code ↔ Neovim)
 
+**Automated** (spawns `lobby-server`, drives `@lobby/client` as VS Code + the Neovim bridge over stdio):
+
+```bash
+bun run --filter @lobby/neovim-bridge test
+```
+
+**Manual**
+
 1. Run `lobby-server`.
 2. VS Code: **Lobby: Start Session** (or Neovim `:LobbyStart`).
 3. Other editor: join with the code.
