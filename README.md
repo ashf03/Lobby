@@ -64,6 +64,7 @@ Details: [docs/monorepo.md](docs/monorepo.md).
 | [docs/monorepo.md](docs/monorepo.md) | Monorepo layout |
 | [docs/languages.md](docs/languages.md) | Language choices |
 | [docs/tooling.md](docs/tooling.md) | Bun + Cargo bootstrap |
+| [docs/session.md](docs/session.md) | Session model (id, join code, roles) |
 
 ## License
 
