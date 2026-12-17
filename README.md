@@ -70,6 +70,8 @@ Details: [docs/monorepo.md](docs/monorepo.md).
 | [docs/presence.md](docs/presence.md) | Presence, cursors, selections |
 | [docs/sync.md](docs/sync.md) | CRDT strategy + sync policies |
 | [docs/sync-testing.md](docs/sync-testing.md) | Sync fuzz/bench targets |
+| [docs/self-host.md](docs/self-host.md) | Run your own session server |
+| [docs/topology.md](docs/topology.md) | Server-centric relay (no P2P v0) |
 
 ## License
 

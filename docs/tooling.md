@@ -26,7 +26,11 @@ bun run typecheck
 cargo check
 cargo test
 cargo run -p lobby-server
+# then: curl -s localhost:7420/health
 ```
+
+Server details: [self-host.md](./self-host.md).
+
 
 ## Layout notes
 
